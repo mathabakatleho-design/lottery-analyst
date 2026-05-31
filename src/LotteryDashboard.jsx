@@ -16,6 +16,8 @@ function LotteryDashboard() {
   ]);
 
   const [newDraw, setNewDraw] = useState("");
+  const [strategy, setStrategy] = useState("most-frequent");
+  const [suggestedNumbers, setSuggestedNumbers] = useState([]);
 
   const addDraw = () => {
     const numbers = newDraw
@@ -46,13 +48,13 @@ function LotteryDashboard() {
 
   const frequencyData = Object.entries(frequencyMap)
     .map(([number, count]) => ({
-      number,
+      number: Number(number),
       count,
     }))
     .sort((a, b) => b.count - a.count);
 
   // ======================
-  // HOT & COLD NUMBERS
+  // HOT & COLD ANALYSIS
   // ======================
 
   const recentDraws = draws.slice(-10);
@@ -70,7 +72,7 @@ function LotteryDashboard() {
     recentFrequencyMap
   )
     .map(([number, count]) => ({
-      number,
+      number: Number(number),
       count,
     }))
     .sort((a, b) => b.count - a.count);
@@ -80,6 +82,57 @@ function LotteryDashboard() {
   const coldNumbers = [...recentFrequencyData]
     .sort((a, b) => a.count - b.count)
     .slice(0, 5);
+
+  // ======================
+  // NUMBER SUGGESTIONS
+  // ======================
+
+  const generateSuggestion = () => {
+    let suggestions = [];
+
+    if (strategy === "most-frequent") {
+      suggestions = frequencyData
+        .slice(0, 6)
+        .map((item) => item.number);
+    }
+
+    if (strategy === "least-frequent") {
+      suggestions = [...frequencyData]
+        .sort((a, b) => a.count - b.count)
+        .slice(0, 6)
+        .map((item) => item.number);
+    }
+
+    if (strategy === "balanced") {
+      const hot = hotNumbers
+        .slice(0, 3)
+        .map((item) => item.number);
+
+      const cold = coldNumbers
+        .slice(0, 3)
+        .map((item) => item.number);
+
+      suggestions = [...new Set([...hot, ...cold])];
+
+      while (
+        suggestions.length < 6 &&
+        frequencyData.length > suggestions.length
+      ) {
+        const candidate =
+          frequencyData[
+            Math.floor(
+              Math.random() * frequencyData.length
+            )
+          ].number;
+
+        if (!suggestions.includes(candidate)) {
+          suggestions.push(candidate);
+        }
+      }
+    }
+
+    setSuggestedNumbers(suggestions.sort((a, b) => a - b));
+  };
 
   return (
     <div
@@ -93,6 +146,7 @@ function LotteryDashboard() {
       <h1>🎰 Lottery Analysis Dashboard</h1>
 
       {/* Add Draw */}
+
       <div
         style={{
           border: "1px solid #ddd",
@@ -126,7 +180,76 @@ function LotteryDashboard() {
         </button>
       </div>
 
+      {/* Number Suggestions */}
+
+      <div
+        style={{
+          border: "1px solid #ddd",
+          borderRadius: "10px",
+          padding: "20px",
+          marginBottom: "20px",
+        }}
+      >
+        <h2>🎲 Number Suggestions</h2>
+
+        <select
+          value={strategy}
+          onChange={(e) => setStrategy(e.target.value)}
+          style={{
+            padding: "10px",
+            marginRight: "10px",
+          }}
+        >
+          <option value="most-frequent">
+            Most Frequent
+          </option>
+
+          <option value="least-frequent">
+            Least Frequent (Overdue)
+          </option>
+
+          <option value="balanced">
+            Balanced Mix
+          </option>
+        </select>
+
+        <button
+          onClick={generateSuggestion}
+          style={{
+            padding: "10px 20px",
+          }}
+        >
+          Generate Numbers
+        </button>
+
+        {suggestedNumbers.length > 0 && (
+          <div
+            style={{
+              marginTop: "20px",
+              fontSize: "20px",
+              fontWeight: "bold",
+            }}
+          >
+            {suggestedNumbers.join(" - ")}
+          </div>
+        )}
+
+        <p
+          style={{
+            marginTop: "15px",
+            color: "#666",
+          }}
+        >
+          Lottery draws are random. These
+          suggestions are based on historical
+          statistics and should not be interpreted
+          as predictions or guarantees of future
+          outcomes.
+        </p>
+      </div>
+
       {/* Stored Draws */}
+
       <div
         style={{
           border: "1px solid #ddd",
@@ -145,6 +268,7 @@ function LotteryDashboard() {
       </div>
 
       {/* Frequency Analysis */}
+
       <div
         style={{
           border: "1px solid #ddd",
@@ -162,7 +286,8 @@ function LotteryDashboard() {
         ))}
       </div>
 
-      {/* Hot & Cold Numbers */}
+      {/* Hot & Cold */}
+
       <div
         style={{
           display: "flex",
@@ -208,7 +333,8 @@ function LotteryDashboard() {
         </div>
       </div>
 
-      {/* Frequency Chart */}
+      {/* Chart */}
+
       <div
         style={{
           border: "1px solid #ddd",
