@@ -12,6 +12,7 @@ function LotteryDashboard() {
   const [draws, setDraws] = useState([
     [4, 8, 11, 19, 27, 33],
     [2, 7, 15, 19, 25, 30],
+    [1, 5, 10, 15, 20, 25],
   ]);
 
   const [newDraw, setNewDraw] = useState("");
@@ -31,13 +32,15 @@ function LotteryDashboard() {
     setNewDraw("");
   };
 
-  // Frequency Analysis
+  // ======================
+  // FREQUENCY ANALYSIS
+  // ======================
+
   const frequencyMap = {};
 
   draws.forEach((draw) => {
     draw.forEach((number) => {
-      frequencyMap[number] =
-        (frequencyMap[number] || 0) + 1;
+      frequencyMap[number] = (frequencyMap[number] || 0) + 1;
     });
   });
 
@@ -48,6 +51,36 @@ function LotteryDashboard() {
     }))
     .sort((a, b) => b.count - a.count);
 
+  // ======================
+  // HOT & COLD NUMBERS
+  // ======================
+
+  const recentDraws = draws.slice(-10);
+
+  const recentFrequencyMap = {};
+
+  recentDraws.forEach((draw) => {
+    draw.forEach((number) => {
+      recentFrequencyMap[number] =
+        (recentFrequencyMap[number] || 0) + 1;
+    });
+  });
+
+  const recentFrequencyData = Object.entries(
+    recentFrequencyMap
+  )
+    .map(([number, count]) => ({
+      number,
+      count,
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const hotNumbers = recentFrequencyData.slice(0, 5);
+
+  const coldNumbers = [...recentFrequencyData]
+    .sort((a, b) => a.count - b.count)
+    .slice(0, 5);
+
   return (
     <div
       style={{
@@ -57,18 +90,18 @@ function LotteryDashboard() {
         margin: "0 auto",
       }}
     >
-      <h2>🎰 Lottery Analysis Dashboard</h2>
+      <h1>🎰 Lottery Analysis Dashboard</h1>
 
-      {/* Add Draw Section */}
+      {/* Add Draw */}
       <div
         style={{
           border: "1px solid #ddd",
-          padding: "20px",
           borderRadius: "10px",
+          padding: "20px",
           marginBottom: "20px",
         }}
       >
-        <h3>Add New Draw</h3>
+        <h2>Add New Draw</h2>
 
         <input
           type="text"
@@ -97,12 +130,12 @@ function LotteryDashboard() {
       <div
         style={{
           border: "1px solid #ddd",
-          padding: "20px",
           borderRadius: "10px",
+          padding: "20px",
           marginBottom: "20px",
         }}
       >
-        <h3>Stored Draws</h3>
+        <h2>Stored Draws</h2>
 
         {draws.map((draw, index) => (
           <div key={index}>
@@ -115,12 +148,12 @@ function LotteryDashboard() {
       <div
         style={{
           border: "1px solid #ddd",
-          padding: "20px",
           borderRadius: "10px",
+          padding: "20px",
           marginBottom: "20px",
         }}
       >
-        <h3>Frequency Analysis</h3>
+        <h2>Frequency Analysis</h2>
 
         {frequencyData.map((item) => (
           <div key={item.number}>
@@ -129,17 +162,63 @@ function LotteryDashboard() {
         ))}
       </div>
 
+      {/* Hot & Cold Numbers */}
+      <div
+        style={{
+          display: "flex",
+          gap: "20px",
+          flexWrap: "wrap",
+          marginBottom: "20px",
+        }}
+      >
+        <div
+          style={{
+            flex: 1,
+            minWidth: "250px",
+            border: "1px solid #ddd",
+            borderRadius: "10px",
+            padding: "20px",
+          }}
+        >
+          <h2>🔥 Hot Numbers</h2>
+
+          {hotNumbers.map((item) => (
+            <div key={item.number}>
+              Number {item.number}: {item.count}
+            </div>
+          ))}
+        </div>
+
+        <div
+          style={{
+            flex: 1,
+            minWidth: "250px",
+            border: "1px solid #ddd",
+            borderRadius: "10px",
+            padding: "20px",
+          }}
+        >
+          <h2>❄️ Cold Numbers</h2>
+
+          {coldNumbers.map((item) => (
+            <div key={item.number}>
+              Number {item.number}: {item.count}
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Frequency Chart */}
       <div
         style={{
           border: "1px solid #ddd",
-          padding: "20px",
           borderRadius: "10px",
+          padding: "20px",
         }}
       >
-        <h3>Frequency Chart</h3>
+        <h2>Frequency Chart</h2>
 
-        <ResponsiveContainer width="100%" height={350}>
+        <ResponsiveContainer width="100%" height={400}>
           <BarChart data={frequencyData}>
             <XAxis dataKey="number" />
             <YAxis />
