@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   BarChart,
   Bar,
@@ -9,15 +9,30 @@ import {
 } from "recharts";
 
 function LotteryDashboard() {
-  const [draws, setDraws] = useState([
-    [4, 8, 11, 19, 27, 33],
-    [2, 7, 15, 19, 25, 30],
-    [1, 5, 10, 15, 20, 25],
-  ]);
+  const [draws, setDraws] = useState(() => {
+    const savedDraws = localStorage.getItem("lotteryDraws");
+
+    if (savedDraws) {
+      return JSON.parse(savedDraws);
+    }
+
+    return [
+      [4, 8, 11, 19, 27, 33],
+      [2, 7, 15, 19, 25, 30],
+      [1, 5, 10, 15, 20, 25],
+    ];
+  });
 
   const [newDraw, setNewDraw] = useState("");
   const [strategy, setStrategy] = useState("most-frequent");
   const [suggestedNumbers, setSuggestedNumbers] = useState([]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      "lotteryDraws",
+      JSON.stringify(draws)
+    );
+  }, [draws]);
 
   const addDraw = () => {
     const numbers = newDraw
@@ -26,12 +41,32 @@ function LotteryDashboard() {
       .filter((n) => !isNaN(n));
 
     if (numbers.length !== 6) {
-      alert("Please enter exactly 6 numbers separated by commas.");
+      alert(
+        "Please enter exactly 6 numbers separated by commas."
+      );
       return;
     }
 
     setDraws([...draws, numbers]);
     setNewDraw("");
+  };
+
+  const clearData = () => {
+    const confirmed = window.confirm(
+      "Delete all saved lottery draws?"
+    );
+
+    if (!confirmed) return;
+
+    localStorage.removeItem("lotteryDraws");
+
+    setDraws([
+      [4, 8, 11, 19, 27, 33],
+      [2, 7, 15, 19, 25, 30],
+      [1, 5, 10, 15, 20, 25],
+    ]);
+
+    setSuggestedNumbers([]);
   };
 
   // ======================
@@ -42,11 +77,14 @@ function LotteryDashboard() {
 
   draws.forEach((draw) => {
     draw.forEach((number) => {
-      frequencyMap[number] = (frequencyMap[number] || 0) + 1;
+      frequencyMap[number] =
+        (frequencyMap[number] || 0) + 1;
     });
   });
 
-  const frequencyData = Object.entries(frequencyMap)
+  const frequencyData = Object.entries(
+    frequencyMap
+  )
     .map(([number, count]) => ({
       number: Number(number),
       count,
@@ -77,7 +115,8 @@ function LotteryDashboard() {
     }))
     .sort((a, b) => b.count - a.count);
 
-  const hotNumbers = recentFrequencyData.slice(0, 5);
+  const hotNumbers =
+    recentFrequencyData.slice(0, 5);
 
   const coldNumbers = [...recentFrequencyData]
     .sort((a, b) => a.count - b.count)
@@ -112,26 +151,34 @@ function LotteryDashboard() {
         .slice(0, 3)
         .map((item) => item.number);
 
-      suggestions = [...new Set([...hot, ...cold])];
+      suggestions = [
+        ...new Set([...hot, ...cold]),
+      ];
 
       while (
         suggestions.length < 6 &&
-        frequencyData.length > suggestions.length
+        frequencyData.length >
+          suggestions.length
       ) {
         const candidate =
           frequencyData[
             Math.floor(
-              Math.random() * frequencyData.length
+              Math.random() *
+                frequencyData.length
             )
           ].number;
 
-        if (!suggestions.includes(candidate)) {
+        if (
+          !suggestions.includes(candidate)
+        ) {
           suggestions.push(candidate);
         }
       }
     }
 
-    setSuggestedNumbers(suggestions.sort((a, b) => a - b));
+    setSuggestedNumbers(
+      suggestions.sort((a, b) => a - b)
+    );
   };
 
   return (
@@ -143,8 +190,6 @@ function LotteryDashboard() {
         margin: "0 auto",
       }}
     >
-      <h1>🎰 Lottery Analysis Dashboard</h1>
-
       {/* Add Draw */}
 
       <div
@@ -160,7 +205,9 @@ function LotteryDashboard() {
         <input
           type="text"
           value={newDraw}
-          onChange={(e) => setNewDraw(e.target.value)}
+          onChange={(e) =>
+            setNewDraw(e.target.value)
+          }
           placeholder="Example: 4,8,11,19,27,33"
           style={{
             padding: "10px",
@@ -173,14 +220,25 @@ function LotteryDashboard() {
           onClick={addDraw}
           style={{
             padding: "10px 20px",
+            marginRight: "10px",
             cursor: "pointer",
           }}
         >
           Add Draw
         </button>
+
+        <button
+          onClick={clearData}
+          style={{
+            padding: "10px 20px",
+            cursor: "pointer",
+          }}
+        >
+          Clear Data
+        </button>
       </div>
 
-      {/* Number Suggestions */}
+      {/* Suggestions */}
 
       <div
         style={{
@@ -194,7 +252,9 @@ function LotteryDashboard() {
 
         <select
           value={strategy}
-          onChange={(e) => setStrategy(e.target.value)}
+          onChange={(e) =>
+            setStrategy(e.target.value)
+          }
           style={{
             padding: "10px",
             marginRight: "10px",
@@ -233,19 +293,6 @@ function LotteryDashboard() {
             {suggestedNumbers.join(" - ")}
           </div>
         )}
-
-        <p
-          style={{
-            marginTop: "15px",
-            color: "#666",
-          }}
-        >
-          Lottery draws are random. These
-          suggestions are based on historical
-          statistics and should not be interpreted
-          as predictions or guarantees of future
-          outcomes.
-        </p>
       </div>
 
       {/* Stored Draws */}
@@ -258,16 +305,19 @@ function LotteryDashboard() {
           marginBottom: "20px",
         }}
       >
-        <h2>Stored Draws</h2>
+        <h2>
+          Stored Draws ({draws.length})
+        </h2>
 
         {draws.map((draw, index) => (
           <div key={index}>
-            Draw {index + 1}: {draw.join(", ")}
+            Draw {index + 1}:{" "}
+            {draw.join(", ")}
           </div>
         ))}
       </div>
 
-      {/* Frequency Analysis */}
+      {/* Frequency */}
 
       <div
         style={{
@@ -281,7 +331,8 @@ function LotteryDashboard() {
 
         {frequencyData.map((item) => (
           <div key={item.number}>
-            Number {item.number}: {item.count} times
+            Number {item.number}:{" "}
+            {item.count} times
           </div>
         ))}
       </div>
@@ -309,7 +360,8 @@ function LotteryDashboard() {
 
           {hotNumbers.map((item) => (
             <div key={item.number}>
-              Number {item.number}: {item.count}
+              Number {item.number}:{" "}
+              {item.count}
             </div>
           ))}
         </div>
@@ -327,7 +379,8 @@ function LotteryDashboard() {
 
           {coldNumbers.map((item) => (
             <div key={item.number}>
-              Number {item.number}: {item.count}
+              Number {item.number}:{" "}
+              {item.count}
             </div>
           ))}
         </div>
@@ -344,7 +397,10 @@ function LotteryDashboard() {
       >
         <h2>Frequency Chart</h2>
 
-        <ResponsiveContainer width="100%" height={400}>
+        <ResponsiveContainer
+          width="100%"
+          height={400}
+        >
           <BarChart data={frequencyData}>
             <XAxis dataKey="number" />
             <YAxis />
