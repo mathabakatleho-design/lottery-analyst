@@ -34,23 +34,47 @@ function LotteryDashboard() {
     );
   }, [draws]);
 
-  const addDraw = () => {
-    const numbers = newDraw
-      .split(",")
-      .map((n) => Number(n.trim()))
-      .filter((n) => !isNaN(n));
+ const addDraw = () => {
+  const numbers = newDraw
+    .split(",")
+    .map((n) => Number(n.trim()))
+    .filter((n) => !isNaN(n));
 
-    if (numbers.length !== 6) {
-      alert(
-        "Please enter exactly 6 numbers separated by commas."
-      );
-      return;
-    }
+  if (numbers.length !== 6) {
+    alert(
+      "Please enter exactly 6 numbers separated by commas."
+    );
+    return;
+  }
 
-    setDraws([...draws, numbers]);
-    setNewDraw("");
-  };
+  const uniqueNumbers = [...new Set(numbers)];
 
+  if (uniqueNumbers.length !== 6) {
+    alert(
+      "Duplicate numbers are not allowed."
+    );
+    return;
+  }
+
+  const invalidNumber = numbers.find(
+    (n) => n < 1 || n > 49
+  );
+
+  if (invalidNumber !== undefined) {
+    alert(
+      "Numbers must be between 1 and 49."
+    );
+    return;
+  }
+
+  const sortedNumbers = [...numbers].sort(
+    (a, b) => a - b
+  );
+
+  setDraws([...draws, sortedNumbers]);
+
+  setNewDraw("");
+};
   const clearData = () => {
     const confirmed = window.confirm(
       "Delete all saved lottery draws?"
