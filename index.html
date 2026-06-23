@@ -1,10 +1,78 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>lottery-analysis-app</title>
+
+    <!-- ── Favicon & icons ─────────────────────────────────── -->
+    <link rel="icon"             type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+
+    <!-- ── Primary SEO ────────────────────────────────────── -->
+    <title>Bokamoso LottoVision — AI-Powered Lottery Analysis</title>
+    <meta name="description"
+          content="Bokamoso LottoVision is a free AI-powered lottery analysis tool. Explore frequency charts, hot & cold numbers, pair heatmaps, gap analysis, probability scores, wheel generation, and Claude-powered insights — all in one dashboard." />
+    <meta name="keywords"
+          content="lottery analysis, lotto numbers, hot cold numbers, frequency analysis, AI lottery insights, lottery wheel generator, probability score, South Africa lotto, lottery statistics, number picker" />
+    <meta name="author"     content="Bokamoso LottoVision" />
+    <meta name="robots"     content="index, follow" />
+    <meta name="theme-color" content="#e8b84b" />
+
+    <!-- ── Canonical ──────────────────────────────────────── -->
+    <!-- Replace with your actual Vercel domain -->
+    <link rel="canonical" href="https://bokamoso-lottovision.vercel.app/" />
+
+    <!-- ── Open Graph (Facebook / LinkedIn) ───────────────── -->
+    <meta property="og:type"        content="website" />
+    <meta property="og:locale"      content="en_ZA" />
+    <meta property="og:site_name"   content="Bokamoso LottoVision" />
+    <meta property="og:title"       content="Bokamoso LottoVision — AI-Powered Lottery Analysis" />
+    <meta property="og:description" content="Free lottery number analysis: frequency charts, hot & cold numbers, pair heatmaps, gap analysis, AI insights, wheel generator and more." />
+    <meta property="og:url"         content="https://bokamoso-lottovision.vercel.app/" />
+    <meta property="og:image"       content="https://bokamoso-lottovision.vercel.app/favicon.svg" />
+
+    <!-- ── Twitter / X Card ───────────────────────────────── -->
+    <meta name="twitter:card"        content="summary" />
+    <meta name="twitter:title"       content="Bokamoso LottoVision — AI-Powered Lottery Analysis" />
+    <meta name="twitter:description" content="Free AI-powered lottery statistics dashboard. Frequency, hot & cold, pair heatmaps, score engine, wheel generator, and live Claude insights." />
+    <meta name="twitter:image"       content="https://bokamoso-lottovision.vercel.app/favicon.svg" />
+
+    <!-- ── Apple PWA hints ────────────────────────────────── -->
+    <meta name="apple-mobile-web-app-capable"        content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title"          content="LottoVision" />
+
+    <!-- ── Structured data (JSON-LD) ──────────────────────── -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Bokamoso LottoVision",
+      "url": "https://bokamoso-lottovision.vercel.app/",
+      "description": "AI-powered lottery number analysis dashboard with 12 statistical tools and live Claude insights.",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "All",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "creator": {
+        "@type": "Organization",
+        "name": "Bokamoso LottoVision"
+      }
+    }
+    </script>
+
+    <!-- ── Base styles ─────────────────────────────────────── -->
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+      :focus-visible { outline: 2px solid #e8b84b; outline-offset: 2px; }
+      ::-webkit-scrollbar       { width: 6px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(232,184,75,0.3); border-radius: 3px; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
