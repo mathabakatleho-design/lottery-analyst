@@ -4,16 +4,65 @@ import {
   ResponsiveContainer, Cell, LineChart, Line, CartesianGrid,
 } from "recharts";
 
+// ─── v1.1.0-beta Sprint imports ───────────────────────────────
+import { useLocalStorage }     from "./hooks/useLocalStorage";
+import { getLottery, lotteryToFormat } from "./data/lotteries";
+import { loadDatabaseDraws, parseDrawText, mergeDraws } from "./utils/autoDrawImport";
+import { exportAnalysisPDF }   from "./utils/exportPDF";
+import { exportAnalysisExcel } from "./utils/exportExcel";
+import LotterySelector         from "./components/LotterySelector";
+import PerformanceTracker      from "./components/PerformanceTracker";
+
 // ─── Formats ──────────────────────────────────────────────────
 const FORMATS = {
-  "6/49": { label: "6/49 (Standard)",                max: 49, pick: 6 },
-  "5/39": { label: "5/39",                            max: 39, pick: 5 },
-  "6/45": { label: "6/45",                            max: 45, pick: 6 },
-  "5/50": { label: "EuroMillions (5/50)",             max: 50, pick: 5 },
-  "5/69": { label: "Powerball (5/69)",                max: 69, pick: 5 },
-  "5/70": { label: "Mega Millions (5/70)",            max: 70, pick: 5 },
-};
+  "6/49": {
+    label: "6/49 (Standard)",
+    max: 49,
+    pick: 6
+  },
 
+  "6/52": {
+    label: "SA Lotto",
+    max: 52,
+    pick: 6
+  },
+
+  "5/36": {
+    label: "SA Daily Lotto",
+    max: 36,
+    pick: 5
+  },
+
+  "5/39": {
+    label: "5/39",
+    max: 39,
+    pick: 5
+  },
+
+  "6/45": {
+    label: "6/45",
+    max: 45,
+    pick: 6
+  },
+
+  "5/50": {
+    label: "EuroMillions (5/50)",
+    max: 50,
+    pick: 5
+  },
+
+  "5/69": {
+    label: "Powerball (5/69)",
+    max: 69,
+    pick: 5
+  },
+
+  "5/70": {
+    label: "Mega Millions (5/70)",
+    max: 70,
+    pick: 5
+  }
+};
 // ─── Theme ────────────────────────────────────────────────────
 function getTheme(dark) {
   return dark ? {
@@ -298,9 +347,28 @@ function NumberDetailPanel({n,draws,frequency,streaks,t,onClose}) {
 }
 
 // ─── Main App ─────────────────────────────────────────────────
-export default function LotteryDashboard({ isDark = true, navigate }) {
-  const [formatKey,setFormatKey]   = useState("6/49");
-  const [draws,setDraws]           = useState(DEFAULT_DRAWS);
+export default function LotteryDashboard({ isDark = true, navigate, lotteryId: extLotteryId, setLotteryId: extSetLotteryId }) {
+  // ── v1.1.0-beta: Lottery selector + persisted draws ─────
+  const [lotteryId, setLotteryIdLocal] = useLocalStorage("blv-active-lottery", "sa-lotto");
+  const activeLotteryId = extLotteryId ?? lotteryId;
+  const setActiveLotteryId = extSetLotteryId ?? setLotteryIdLocal;
+  const lottery = getLottery(activeLotteryId);
+  const fmt = lotteryToFormat(lottery);
+
+  // Draws persisted per lottery
+  const [draws, setDraws] = useLocalStorage(`blv-draws-${activeLotteryId}`, DEFAULT_DRAWS);
+
+  // Derive formatKey from active lottery for backward compat
+  const formatKey = Object.keys(FORMATS).find(
+    (k) => FORMATS[k].max === fmt.max && FORMATS[k].pick === fmt.pick
+  ) ?? "6/49";
+  const setFormatKey = () => {}; // no-op — format driven by lottery selector
+
+  // v1.1.0-beta modal states
+  const [showLotterySelector,  setShowLotterySelector]  = useState(false);
+  const [exportLoading,        setExportLoading]        = useState("");
+  const [showDBImport,         setShowDBImport]         = useState(false);
+  const [dbImportMsg,          setDbImportMsg]          = useState("");
 
   // Subset analysis
   const [selIdxs,setSelIdxs]       = useState(new Set());
@@ -452,9 +520,15 @@ export default function LotteryDashboard({ isDark = true, navigate }) {
   // ── Position frequency heatmap ────────────────────────────
   const posFreq = useMemo(()=>{
     const pf=Array.from({length:format.pick},()=>({}));
-    analysisDraws.forEach(d=>{
-      [...d].sort((a,b)=>a-b).forEach((n,pos)=>{pf[pos][n]=(pf[pos][n]||0)+1;});
+    analysisDraws.forEach((d) => {
+  [...d]
+    .sort((a, b) => a - b)
+    .forEach((n, pos) => {
+      if (pos >= pf.length) return;
+
+      pf[pos][n] = (pf[pos][n] || 0) + 1;
     });
+});
     return pf.map(pos=>Object.entries(pos).map(([n,c])=>({n:+n,c})).sort((a,b)=>b.c-a.c).slice(0,5));
   },[analysisDraws,format]);
 
@@ -622,6 +696,65 @@ export default function LotteryDashboard({ isDark = true, navigate }) {
     setMatchResults(res);
   };
 
+  // ── v1.1.0-beta handlers ─────────────────────────────────
+
+  // Switch lottery — load database draws or keep current
+  const handleLotteryChange = (newLottery) => {
+    setActiveLotteryId(newLottery.id);
+    setSugg([]); setPickedNums([]); clearSel();
+    setShowLotterySelector(false);
+  };
+
+  // Save current suggestion as a prediction to localStorage
+  const savePrediction = () => {
+    if (!suggestions.length) return;
+    const key = `blv-predictions-${activeLotteryId}`;
+    try {
+      const existing = JSON.parse(localStorage.getItem(key) ?? "[]");
+      const pred = {
+        id:          Date.now(),
+        savedAt:     new Date().toISOString(),
+        lotteryId:   activeLotteryId,
+        lotteryName: `${lottery.flag} ${lottery.name}`,
+        numbers:     suggestions,
+        strategy,
+        tags:        [],
+        note:        "",
+      };
+      localStorage.setItem(key, JSON.stringify([...existing, pred]));
+      setClipCopied(true); setTimeout(() => setClipCopied(false), 2500);
+    } catch (e) { console.warn("Could not save prediction", e); }
+  };
+
+  // Load historical draws from the built-in database
+  const loadFromDatabase = () => {
+    const result = loadDatabaseDraws(activeLotteryId);
+    if (result.draws.length === 0) {
+      setDbImportMsg(result.errors[0] ?? "No database draws found for this lottery.");
+    } else {
+      setDraws((prev) => mergeDraws(prev, result.draws));
+      setDbImportMsg(`Loaded ${result.draws.length} draws from ${result.source}. Duplicates removed automatically.`);
+    }
+  };
+
+  // PDF export
+  const handleExportPDF = async () => {
+    setExportLoading("pdf");
+    try {
+      await exportAnalysisPDF({ lottery, draws, frequency, freqSorted, hotNumbers, coldNumbers, topPairs, suggestions, strategy, drawStats, scoresSorted });
+    } catch (e) { console.error("PDF export failed:", e); }
+    finally { setExportLoading(""); }
+  };
+
+  // Excel export
+  const handleExportExcel = async () => {
+    setExportLoading("excel");
+    try {
+      await exportAnalysisExcel({ lottery, draws, frequency, freqSorted, hotNumbers, coldNumbers, topPairs, suggestions, strategy, drawStats, scoresSorted, gapAnalysis });
+    } catch (e) { console.error("Excel export failed:", e); }
+    finally { setExportLoading(""); }
+  };
+
   // ── Style shortcuts ───────────────────────────────────────
   const tabSt=(id)=>({padding:"7px 15px",borderRadius:7,cursor:"pointer",fontSize:13,whiteSpace:"nowrap",fontWeight:activeTab===id?600:400,background:activeTab===id?t.accentBg:"transparent",color:activeTab===id?t.accent:t.textMuted,border:`1px solid ${activeTab===id?t.accentBorder:"transparent"}`});
   const modeSt=(id)=>({padding:"7px 13px",borderRadius:7,cursor:"pointer",fontSize:13,background:inputMode===id?t.accentBg:t.card,color:inputMode===id?t.accent:t.textMuted,border:`1px solid ${inputMode===id?t.accentBorder:t.cardBorder}`});
@@ -655,22 +788,49 @@ export default function LotteryDashboard({ isDark = true, navigate }) {
   return (
     <div style={{minHeight:"100vh",background:t.bg,color:t.text,fontFamily:"system-ui,-apple-system,sans-serif",paddingBottom:64}}>
 
-      {/* Sub-header bar — format picker + status only */}
+      {/* ── v1.1.0 Sub-header: lottery selector + export + nav ── */}
       <div style={{background:t.surface,borderBottom:`1px solid ${t.cardBorder}`,padding:"10px 22px"}}>
         <div style={{maxWidth:1020,margin:"0 auto",display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:10}}>
-          <p style={{margin:0,fontSize:13,color:t.textMuted}}>
-            {draws.length} draws · {format.label}
-            {subsetMode&&<span style={{color:t.accent,marginLeft:8,fontWeight:600}}>· Subset: {analysisDraws.length} draws</span>}
-          </p>
-          <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
-            <select value={formatKey} onChange={e=>handleFormatChange(e.target.value)} style={{...inputSt,padding:"6px 10px",cursor:"pointer",fontSize:12}}>
-              {Object.entries(FORMATS).map(([k,f])=><option key={k} value={k}>{f.label}</option>)}
-            </select>
-            <button onClick={()=>{setDraws(DEFAULT_DRAWS);setSugg([]);setPickedNums([]);clearSel();}} style={{...btnGh,fontSize:12,padding:"6px 12px"}}>Reset data</button>
-            {navigate && <button onClick={()=>navigate("landing")} style={{...btnGh,fontSize:12,padding:"6px 12px"}}>← Home</button>}
+          {/* Left: lottery + status */}
+          <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+            <button onClick={()=>setShowLotterySelector(true)}
+              style={{display:"flex",alignItems:"center",gap:8,padding:"6px 12px",borderRadius:8,border:`1px solid ${t.accentBorder}`,background:t.accentBg,cursor:"pointer",color:t.accent,fontSize:13,fontWeight:600}}>
+              <span style={{width:8,height:8,borderRadius:"50%",background:lottery.color,display:"inline-block"}}/>
+              {lottery.flag} {lottery.name}
+              <span style={{fontSize:11,opacity:0.7}}>▾</span>
+            </button>
+            <p style={{margin:0,fontSize:13,color:t.textMuted}}>
+              {draws.length} draws · Pick {format.pick} from 1–{format.max}
+              {subsetMode&&<span style={{color:t.accent,marginLeft:8,fontWeight:600}}>· Subset: {analysisDraws.length}</span>}
+            </p>
+          </div>
+          {/* Right: actions */}
+          <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
+            <button onClick={loadFromDatabase} style={{...btnGh,fontSize:12,padding:"6px 11px"}} title="Load historical draws from built-in database">
+              Load DB
+            </button>
+            <button onClick={handleExportPDF}
+              disabled={exportLoading==="pdf"}
+              style={{...btnGh,fontSize:12,padding:"6px 11px",opacity:exportLoading==="pdf"?0.6:1}}>
+              {exportLoading==="pdf"?"Exporting…":"PDF"}
+            </button>
+            <button onClick={handleExportExcel}
+              disabled={exportLoading==="excel"}
+              style={{...btnGh,fontSize:12,padding:"6px 11px",opacity:exportLoading==="excel"?0.6:1}}>
+              {exportLoading==="excel"?"Exporting…":"Excel"}
+            </button>
+            <button onClick={()=>{setDraws(DEFAULT_DRAWS);setSugg([]);setPickedNums([]);clearSel();}} style={{...btnGh,fontSize:12,padding:"6px 11px"}}>Reset</button>
+            {navigate&&<button onClick={()=>navigate("predictions")} style={{...btnG,fontSize:12,padding:"6px 11px"}}>My Predictions</button>}
           </div>
         </div>
+        {dbImportMsg&&(
+          <div style={{maxWidth:1020,margin:"6px auto 0",fontSize:12,color:t.accent,padding:"6px 10px",borderRadius:6,background:t.accentBg,border:`1px solid ${t.accentBorder}`}}>
+            {dbImportMsg} <button onClick={()=>setDbImportMsg("")} style={{background:"none",border:"none",color:t.accent,cursor:"pointer",fontSize:14,marginLeft:8,lineHeight:1}}>×</button>
+          </div>
+        )}
       </div>
+      {/* Lottery selector modal */}
+      {showLotterySelector&&<LotterySelector current={lottery} onSelect={handleLotteryChange} onClose={()=>setShowLotterySelector(false)} isDark={isDark}/>}
 
       <div style={{maxWidth:1020,margin:"0 auto",padding:"20px 16px 0",display:"flex",flexDirection:"column",gap:16}}>
 
@@ -739,6 +899,7 @@ export default function LotteryDashboard({ isDark = true, navigate }) {
             <button onClick={()=>generateSugg()} style={{...btnG,whiteSpace:"nowrap"}}>Generate</button>
             {(strategy==="balanced"||strategy==="score-based")&&suggestions.length>0&&<button onClick={reroll} style={btnGh} title="Try a different mix">Re-roll</button>}
             {suggestions.length>0&&<button onClick={copyToClipboard} style={{...btnGh,color:clipCopied?"#4ade80":t.textDim}}>{clipCopied?"Copied!":"Copy"}</button>}
+            {suggestions.length>0&&<button onClick={savePrediction} style={{...btnG,fontSize:12,padding:"7px 13px"}} title="Save this prediction to My Predictions">💾 Save Prediction</button>}
             {subsetMode&&<span style={{fontSize:12,color:t.accent,fontStyle:"italic"}}>Based on {analysisDraws.length} selected draws</span>}
           </div>
           {suggestions.length>0
@@ -764,6 +925,9 @@ export default function LotteryDashboard({ isDark = true, navigate }) {
             :<p style={{margin:0,fontSize:13,color:t.textMuted}}>Select a strategy and click Generate.</p>
           }
         </SectionCard>
+
+        {/* ── v1.1.0: Performance Tracker panel ── */}
+        <PerformanceTracker isDark={isDark} lotteryId={activeLotteryId} suggestions={suggestions} t={t}/>
 
         {/* Tab nav */}
         <div style={{display:"flex",gap:4,overflowX:"auto",paddingBottom:2,scrollbarWidth:"none"}}>
