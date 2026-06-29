@@ -559,35 +559,28 @@ export default function LotteryDashboard() {
     a.href=u;a.download="lottery-draws.csv";a.click();URL.revokeObjectURL(u);
   };
 
-  // ── AI Insights ──────────────────────────────────────────
-  const fetchAI=async()=>{
-    setAiLoading(true);setAiError("");setAiText("");
-    const top5=freqSorted.slice(0,5).map(x=>`#${x.number}(${x.count}×)`).join(", ");
-    const bot5=[...freqSorted].reverse().slice(0,5).map(x=>`#${x.number}(${x.count}×)`).join(", ");
-    const hot5=hotNumbers.slice(0,5).map(x=>`#${x.number}(${x.count}× recent)`).join(", ")||"none";
-    const cld5=coldNumbers.slice(0,5).map(x=>`#${x.number}(${x.streak===Infinity?"never":`${x.streak} ago`})`).join(", ")||"none";
-    const pr5=topPairs.slice(0,5).map(p=>`(${p.a},${p.b}:${p.count}×)`).join(", ")||"none";
-    const topScore=scoresSorted.slice(0,5).map(x=>`#${x.n}(score:${x.total})`).join(", ");
-    const prompt=`You are a lottery data analyst. Analyse ${analysisDraws.length} draws for ${format.label} (pick ${format.pick} from 1–${format.max}).\n\nData:\n- Most frequent: ${top5}\n- Least frequent: ${bot5}\n- Hot (last ${RECENT_WINDOW} draws): ${hot5}\n- Cold (absent recently): ${cld5}\n- Top pairs: ${pr5}\n- Top probability scores: ${topScore}\n- Avg draw sum: ${drawStats?.avg??"N/A"} (range: ${drawStats?.minS??"N/A"}–${drawStats?.maxS??"N/A"})\n\nProvide:\n1. **Pattern Analysis** — 2–3 sentences on the most notable statistical patterns.\n2. **Key Observations** — 4 bullet points highlighting interesting data points.\n3. **Score Engine Insight** — Briefly explain what the top-scored numbers have in common.\n4. **Statistical Reminder** — One sentence reminding the user that lottery draws are random.\n\nBe concise and factual. Format clearly with the headers above.`;
-    try {
-      const res=await fetch("https://api.anthropic.com/v1/messages",{
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:1000,stream:true,messages:[{role:"user",content:prompt}]})
-      });
-      const reader=res.body.getReader();const decoder=new TextDecoder();let buf="";
-      while(true){
-        const{done,value}=await reader.read();if(done)break;
-        const chunk=decoder.decode(value);
-        for(const line of chunk.split("\n")){
-          if(!line.startsWith("data: "))continue;
-          const data=line.slice(6);if(data==="[DONE]")break;
-          try{const p=JSON.parse(data);if(p.type==="content_block_delta"&&p.delta?.text){buf+=p.delta.text;setAiText(buf);}}catch{}
-        }
-      }
-    } catch(e){setAiError("Failed to fetch AI insights. Please try again.");}
-    finally{setAiLoading(false);}
-  };
+  // ── Bokamoso Intelligence Engine (replaces AI) ─────────────────
+const fetchAI = async () => {
+  setAiLoading(true);
+  setAiError("");
+
+  const insights = generateInsights({
+    lottery: format.label,
+    draws: analysisDraws.length,
+    hotNumbers: hotNumbers.map(h => h.number),
+    coldNumbers: coldNumbers.map(c => c.number),
+    frequency: freqSorted,
+    strategy,
+    confidence: 86
+  });
+
+  setAiText(
+    JSON.stringify(insights, null, 2)
+  );
+
+  setAiLoading(false);
+};
+;
 
   // ── Wheel generator ───────────────────────────────────────
   const generateWheel=()=>{

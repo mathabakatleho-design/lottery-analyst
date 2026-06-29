@@ -41,10 +41,11 @@ function Logo({ size = 36 }) {
 
 // ─── Nav links config ─────────────────────────────────────────
 const NAV_LINKS = [
-  { id: "landing",    label: "Home"       },
-  { id: "dashboard",  label: "Dashboard"  },
-  { id: "about",      label: "About"      },
-  { id: "disclaimer", label: "Disclaimer" },
+  { id: "landing",     label: "Home"        },
+  { id: "dashboard",   label: "Dashboard"   },
+  { id: "predictions", label: "Predictions" },
+  { id: "about",       label: "About"       },
+  { id: "disclaimer",  label: "Disclaimer"  },
 ];
 
 // ─── Header ───────────────────────────────────────────────────
