@@ -15,14 +15,54 @@ import PerformanceTracker      from "./components/PerformanceTracker";
 
 // ─── Formats ──────────────────────────────────────────────────
 const FORMATS = {
-  "6/49": { label: "6/49 (Standard)",                max: 49, pick: 6 },
-  "5/39": { label: "5/39",                            max: 39, pick: 5 },
-  "6/45": { label: "6/45",                            max: 45, pick: 6 },
-  "5/50": { label: "EuroMillions (5/50)",             max: 50, pick: 5 },
-  "5/69": { label: "Powerball (5/69)",                max: 69, pick: 5 },
-  "5/70": { label: "Mega Millions (5/70)",            max: 70, pick: 5 },
-};
+  "6/49": {
+    label: "6/49 (Standard)",
+    max: 49,
+    pick: 6
+  },
 
+  "6/52": {
+    label: "SA Lotto",
+    max: 52,
+    pick: 6
+  },
+
+  "5/36": {
+    label: "SA Daily Lotto",
+    max: 36,
+    pick: 5
+  },
+
+  "5/39": {
+    label: "5/39",
+    max: 39,
+    pick: 5
+  },
+
+  "6/45": {
+    label: "6/45",
+    max: 45,
+    pick: 6
+  },
+
+  "5/50": {
+    label: "EuroMillions (5/50)",
+    max: 50,
+    pick: 5
+  },
+
+  "5/69": {
+    label: "Powerball (5/69)",
+    max: 69,
+    pick: 5
+  },
+
+  "5/70": {
+    label: "Mega Millions (5/70)",
+    max: 70,
+    pick: 5
+  }
+};
 // ─── Theme ────────────────────────────────────────────────────
 function getTheme(dark) {
   return dark ? {
@@ -480,9 +520,15 @@ export default function LotteryDashboard({ isDark = true, navigate, lotteryId: e
   // ── Position frequency heatmap ────────────────────────────
   const posFreq = useMemo(()=>{
     const pf=Array.from({length:format.pick},()=>({}));
-    analysisDraws.forEach(d=>{
-      [...d].sort((a,b)=>a-b).forEach((n,pos)=>{pf[pos][n]=(pf[pos][n]||0)+1;});
+    analysisDraws.forEach((d) => {
+  [...d]
+    .sort((a, b) => a - b)
+    .forEach((n, pos) => {
+      if (pos >= pf.length) return;
+
+      pf[pos][n] = (pf[pos][n] || 0) + 1;
     });
+});
     return pf.map(pos=>Object.entries(pos).map(([n,c])=>({n:+n,c})).sort((a,b)=>b.c-a.c).slice(0,5));
   },[analysisDraws,format]);
 
