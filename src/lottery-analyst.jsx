@@ -4,14 +4,16 @@ import {
   ResponsiveContainer, Cell, LineChart, Line, CartesianGrid,
 } from "recharts";
 
-// ─── v1.1.0-beta Sprint imports ───────────────────────────────
-import { useLocalStorage }     from "./hooks/useLocalStorage";
+// ─── v1.2.0 Intelligence Edition imports ─────────────────────
+import { useLocalStorage }          from "./hooks/useLocalStorage";
 import { getLottery, lotteryToFormat } from "./data/lotteries";
-import { loadDatabaseDraws, parseDrawText, mergeDraws } from "./utils/autoDrawImport";
-import { exportAnalysisPDF }   from "./utils/exportPDF";
-import { exportAnalysisExcel } from "./utils/exportExcel";
-import LotterySelector         from "./components/LotterySelector";
-import PerformanceTracker      from "./components/PerformanceTracker";
+import { loadDatabaseDraws, mergeDraws } from "./utils/autoDrawImport";
+import { exportAnalysisPDF }        from "./utils/exportPDF";
+import { exportAnalysisExcel }      from "./utils/exportExcel";
+import LotterySelector              from "./components/LotterySelector";
+import PerformanceTracker           from "./components/PerformanceTracker";
+import { generateIntelligenceReport } from "./utils/intelligenceEngine";
+import IntelligenceReport           from "./components/IntelligenceReport";
 
 // ─── Formats ──────────────────────────────────────────────────
 const FORMATS = {
@@ -187,29 +189,6 @@ function abbreviatedWheel(pool, k) {
         uncovered.delete(`${best[i]},${best[j]}`);
   }
   return lines;
-}
-
-// Simple markdown-ish text formatter for AI output
-function AiText({ text, t }) {
-  if (!text) return null;
-  const els = [];
-  text.split('\n').forEach((line, i) => {
-    const tr = line.trim();
-    if (!tr) { els.push(<div key={i} style={{height:6}}/>); return; }
-    if (tr.startsWith('## ')){els.push(<h3 key={i} style={{margin:"12px 0 5px",fontSize:14,fontWeight:700,color:t.accent}}>{tr.slice(3)}</h3>);return;}
-    if (tr.startsWith('# ')) {els.push(<h2 key={i} style={{margin:"14px 0 6px",fontSize:16,fontWeight:700,color:t.text}}>{tr.slice(2)}</h2>);return;}
-    if (tr.startsWith('- ')||tr.startsWith('• ')){
-      els.push(<div key={i} style={{display:"flex",gap:8,marginBottom:5,alignItems:"flex-start"}}><span style={{color:t.accent,flexShrink:0}}>•</span><span style={{lineHeight:1.65,color:t.textDim}}>{tr.slice(2)}</span></div>);
-      return;
-    }
-    if (/^\d+\./.test(tr)){
-      els.push(<div key={i} style={{display:"flex",gap:8,marginBottom:5,alignItems:"flex-start"}}><span style={{color:t.accent,flexShrink:0,fontWeight:700,minWidth:16}}>{tr.match(/^\d+/)[0]}.</span><span style={{lineHeight:1.65,color:t.textDim}}>{tr.replace(/^\d+\.\s*/,'')}</span></div>);
-      return;
-    }
-    const parts=tr.split(/\*\*([^*]+)\*\*/);
-    els.push(<p key={i} style={{margin:"0 0 6px",lineHeight:1.7,color:t.textDim}}>{parts.map((p,j)=>j%2===1?<strong key={j} style={{color:t.text}}>{p}</strong>:p)}</p>);
-  });
-  return <div>{els}</div>;
 }
 
 // ─── Ball ─────────────────────────────────────────────────────
@@ -404,10 +383,9 @@ export default function LotteryDashboard({ isDark = true, navigate, lotteryId: e
   const [matchPool,setMatchPool]   = useState([]);
   const [matchResults,setMatchResults] = useState(null);
 
-  // AI Insights
-  const [aiText,setAiText]         = useState("");
-  const [aiLoading,setAiLoading]   = useState(false);
-  const [aiError,setAiError]       = useState("");
+  // 🧠 Intelligence Engine (replaces Claude AI — no external API)
+  const [intelReport,setIntelReport]   = useState(null);
+  const [intelLoading,setIntelLoading] = useState(false);
 
   const t      = useMemo(()=>getTheme(isDark),[isDark]);
   const format = FORMATS[formatKey];
@@ -632,34 +610,35 @@ export default function LotteryDashboard({ isDark = true, navigate, lotteryId: e
     a.href=u;a.download="lottery-draws.csv";a.click();URL.revokeObjectURL(u);
   };
 
-  // ── AI Insights ──────────────────────────────────────────
-  const fetchAI=async()=>{
-    setAiLoading(true);setAiError("");setAiText("");
-    const top5=freqSorted.slice(0,5).map(x=>`#${x.number}(${x.count}×)`).join(", ");
-    const bot5=[...freqSorted].reverse().slice(0,5).map(x=>`#${x.number}(${x.count}×)`).join(", ");
-    const hot5=hotNumbers.slice(0,5).map(x=>`#${x.number}(${x.count}× recent)`).join(", ")||"none";
-    const cld5=coldNumbers.slice(0,5).map(x=>`#${x.number}(${x.streak===Infinity?"never":`${x.streak} ago`})`).join(", ")||"none";
-    const pr5=topPairs.slice(0,5).map(p=>`(${p.a},${p.b}:${p.count}×)`).join(", ")||"none";
-    const topScore=scoresSorted.slice(0,5).map(x=>`#${x.n}(score:${x.total})`).join(", ");
-    const prompt=`You are a lottery data analyst. Analyse ${analysisDraws.length} draws for ${format.label} (pick ${format.pick} from 1–${format.max}).\n\nData:\n- Most frequent: ${top5}\n- Least frequent: ${bot5}\n- Hot (last ${RECENT_WINDOW} draws): ${hot5}\n- Cold (absent recently): ${cld5}\n- Top pairs: ${pr5}\n- Top probability scores: ${topScore}\n- Avg draw sum: ${drawStats?.avg??"N/A"} (range: ${drawStats?.minS??"N/A"}–${drawStats?.maxS??"N/A"})\n\nProvide:\n1. **Pattern Analysis** — 2–3 sentences on the most notable statistical patterns.\n2. **Key Observations** — 4 bullet points highlighting interesting data points.\n3. **Score Engine Insight** — Briefly explain what the top-scored numbers have in common.\n4. **Statistical Reminder** — One sentence reminding the user that lottery draws are random.\n\nBe concise and factual. Format clearly with the headers above.`;
-    try {
-      const res=await fetch("https://api.anthropic.com/v1/messages",{
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:1000,stream:true,messages:[{role:"user",content:prompt}]})
-      });
-      const reader=res.body.getReader();const decoder=new TextDecoder();let buf="";
-      while(true){
-        const{done,value}=await reader.read();if(done)break;
-        const chunk=decoder.decode(value);
-        for(const line of chunk.split("\n")){
-          if(!line.startsWith("data: "))continue;
-          const data=line.slice(6);if(data==="[DONE]")break;
-          try{const p=JSON.parse(data);if(p.type==="content_block_delta"&&p.delta?.text){buf+=p.delta.text;setAiText(buf);}}catch{}
-        }
+  // ── 🧠 Bokamoso Intelligence Engine ─────────────────────────
+  // Fully local — no API, no internet required.
+  const generateIntelligence=()=>{
+    setIntelLoading(true);
+    setIntelReport(null);
+    // Run synchronously but defer to next tick so UI updates first
+    setTimeout(()=>{
+      try {
+        const report = generateIntelligenceReport({
+          lottery,
+          draws:           analysisDraws,
+          frequency,
+          freqSorted,
+          hotNumbers,
+          coldNumbers,
+          topPairs,
+          gapAnalysis,
+          drawStats,
+          scoresSorted,
+          streaks,
+          recentWindow:    RECENT_WINDOW,
+        });
+        setIntelReport(report);
+      } catch(e) {
+        console.error("Intelligence Engine error:", e);
+      } finally {
+        setIntelLoading(false);
       }
-    } catch(e){setAiError("Failed to fetch AI insights. Please try again.");}
-    finally{setAiLoading(false);}
+    }, 60);
   };
 
   // ── Wheel generator ───────────────────────────────────────
@@ -780,7 +759,7 @@ export default function LotteryDashboard({ isDark = true, navigate, lotteryId: e
   const TABS=[
     ["frequency","Frequency"],["hotcold","Hot & Cold"],["pairs","Pairs"],
     ["trends","Trends"],["stats","Stats"],["heatmap","Heatmap"],
-    ["gaps","Gap Analysis"],["scores","Score Engine"],["ai","AI Insights"],
+    ["gaps","Gap Analysis"],["scores","Score Engine"],["intelligence","🧠 Intelligence"],
     ["wheel","Wheel Gen"],["matcher","Matcher"],["history","History"],
   ];
 
@@ -1271,38 +1250,53 @@ export default function LotteryDashboard({ isDark = true, navigate, lotteryId: e
           </div>
         )}
 
-        {/* ══ AI Insights ══ */}
-        {activeTab==="ai"&&(
+        {/* ══ 🧠 Bokamoso Intelligence ══ */}
+        {activeTab==="intelligence"&&(
           <div style={{display:"flex",flexDirection:"column",gap:14}}>
-            <SectionCard title="AI Insights Panel" t={t}>
-              <p style={{margin:"0 0 14px",fontSize:13,color:t.textMuted}}>
-                Send your lottery data to Claude for a natural-language pattern analysis covering frequency, hot/cold, pairs, gap trends, and probability scores.
+            <SectionCard title="🧠 Bokamoso Intelligence" t={t}>
+              <p style={{margin:"0 0 4px",fontSize:13,color:t.textMuted,lineHeight:1.6}}>
+                A fully local intelligence engine — no internet connection or external API required.
+                Analyses your draw data across 8 statistical dimensions and generates a structured report with a confidence index, pattern insights, and a strategy recommendation.
               </p>
-              <div style={{display:"flex",gap:8,marginBottom:16}}>
-                <button onClick={fetchAI} disabled={aiLoading} style={{...btnG,opacity:aiLoading?0.6:1,cursor:aiLoading?"not-allowed":"pointer"}}>
-                  {aiLoading?"Analysing…":"Generate AI Insights"}
+              {subsetMode&&(
+                <div style={{margin:"8px 0",fontSize:12,color:t.accent,padding:"5px 10px",borderRadius:6,background:t.accentBg,border:`1px solid ${t.accentBorder}`,display:"inline-block"}}>
+                  Subset mode active — report will analyse {analysisDraws.length} selected draws
+                </div>
+              )}
+              <div style={{display:"flex",gap:8,margin:"14px 0",flexWrap:"wrap",alignItems:"center"}}>
+                <button
+                  onClick={generateIntelligence}
+                  disabled={intelLoading||analysisDraws.length<3}
+                  style={{...btnG,opacity:(intelLoading||analysisDraws.length<3)?0.6:1,cursor:(intelLoading||analysisDraws.length<3)?"not-allowed":"pointer",fontWeight:700}}
+                >
+                  {intelLoading?"Generating report…":"Generate Intelligence Report"}
                 </button>
-                {aiText&&!aiLoading&&<button onClick={()=>{setAiText("");setAiError("");}} style={btnGh}>Clear</button>}
+                {intelReport&&!intelLoading&&(
+                  <button onClick={()=>setIntelReport(null)} style={btnGh}>Clear Report</button>
+                )}
+                {analysisDraws.length<3&&(
+                  <span style={{fontSize:12,color:"#f87171"}}>Need at least 3 draws to generate a report.</span>
+                )}
               </div>
-              {aiLoading&&(
-                <div style={{display:"flex",alignItems:"center",gap:10,color:t.textMuted,fontSize:13}}>
+              {intelLoading&&(
+                <div style={{display:"flex",alignItems:"center",gap:10,color:t.textMuted,fontSize:13,padding:"12px 0"}}>
                   <div style={{width:16,height:16,border:`2px solid ${t.accentBorder}`,borderTopColor:t.accent,borderRadius:"50%",animation:"spin 0.8s linear infinite"}}/>
                   <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-                  Analysing {analysisDraws.length} draws…
+                  Analysing {analysisDraws.length} draws across 8 dimensions…
                 </div>
               )}
-              {aiError&&<div style={{padding:"10px 14px",borderRadius:8,background:"rgba(248,113,113,0.08)",border:"1px solid rgba(248,113,113,0.2)",fontSize:13,color:"#f87171"}}>{aiError}</div>}
-              {aiText&&(
-                <div style={{padding:"16px",borderRadius:10,background:isDark?"rgba(255,255,255,0.03)":"rgba(0,0,0,0.03)",border:`1px solid ${t.cardBorder}`}}>
-                  <AiText text={aiText} t={t}/>
-                </div>
-              )}
-              {!aiText&&!aiLoading&&!aiError&&(
-                <div style={{padding:"24px",textAlign:"center",color:t.textMuted,fontSize:13,borderRadius:10,border:`1px dashed ${t.cardBorder}`}}>
-                  Click "Generate AI Insights" to analyse your {draws.length} draws with Claude.
+              {!intelReport&&!intelLoading&&(
+                <div style={{padding:"28px",textAlign:"center",color:t.textMuted,fontSize:13,borderRadius:10,border:`1px dashed ${t.cardBorder}`}}>
+                  <div style={{fontSize:32,marginBottom:10}}>🧠</div>
+                  <div style={{fontWeight:600,color:t.textDim,marginBottom:6}}>Local Intelligence Engine</div>
+                  <div>Click <strong style={{color:t.accent}}>Generate Intelligence Report</strong> to analyse your {analysisDraws.length} draws.</div>
+                  <div style={{marginTop:4,fontSize:12}}>No internet connection required. All analysis runs in your browser.</div>
                 </div>
               )}
             </SectionCard>
+            {intelReport&&!intelLoading&&(
+              <IntelligenceReport report={intelReport} t={t} onClose={()=>setIntelReport(null)}/>
+            )}
           </div>
         )}
 

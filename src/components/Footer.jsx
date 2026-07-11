@@ -1,4 +1,4 @@
-import { APP_VERSION, APP_NAME } from "../version";
+import { APP_VERSION, APP_NAME, APP_EDITION, APP_HUB, APP_ORIGIN } from "../version";
 
 // ─── Logo ─────────────────────────────────────────────────────
 function Logo({ size = 30 }) {
@@ -63,7 +63,8 @@ export default function Footer({ navigate, isDark }) {
                   Bokamoso <span style={{ color: accent }}>LottoVision</span>
                 </div>
                 {/* Version pulled from centralized constant */}
-                <div style={{ fontSize: 11, color: textMuted, marginTop: 1 }}>Version {APP_VERSION}</div>
+                <div style={{ fontSize: 11, color: textMuted, marginTop: 1 }}>v{APP_VERSION} · {APP_EDITION}</div>
+                <div style={{ fontSize: 11, color: accent, marginTop: 2, fontStyle: "italic" }}>🇱🇸 {APP_HUB} · {APP_ORIGIN}</div>
               </div>
             </div>
             <p style={{ fontSize: 13, color: textMuted, lineHeight: 1.7, maxWidth: 240 }}>

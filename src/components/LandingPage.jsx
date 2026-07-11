@@ -91,7 +91,7 @@ export default function LandingPage({ navigate }) {
           {/* Badge */}
           <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "rgba(232,184,75,0.12)", border: "1px solid rgba(232,184,75,0.3)", borderRadius: 99, padding: "6px 16px", marginBottom: 28, fontSize: 13, color: accent }}>
             <span style={{ width: 6, height: 6, borderRadius: "50%", background: accent, display: "inline-block", animation: "pulse 2s ease infinite" }}/>
-            New · Version {APP_VERSION} now live
+            🧠 Intelligence Edition · v{APP_VERSION} now live
           </div>
 
           <h1 style={{ fontSize: "clamp(36px, 7vw, 68px)", fontWeight: 900, lineHeight: 1.08, letterSpacing: "-0.03em", marginBottom: 22 }}>
@@ -100,8 +100,8 @@ export default function LandingPage({ navigate }) {
           </h1>
 
           <p style={{ fontSize: "clamp(16px, 2.5vw, 20px)", color: textDim, lineHeight: 1.7, maxWidth: 560, margin: "0 auto 36px" }}>
-            Bokamoso LottoVision brings AI-powered statistical analysis to your lottery draws.
-            Uncover patterns across <strong style={{ color: text }}>12 analytical tools</strong> — and let Claude explain what the data means.
+            Bokamoso LottoVision brings professional intelligence analysis to your lottery draws.
+            Uncover patterns across <strong style={{ color: text }}>14 analytical tools</strong> — powered by a fully local Intelligence Engine. No internet required.
           </p>
 
           {/* CTAs */}
@@ -118,7 +118,7 @@ export default function LandingPage({ navigate }) {
 
           {/* Trust note */}
           <p style={{ marginTop: 24, fontSize: 12, color: textMuted }}>
-            Free · No account required · Statistical tool only
+            Free · No account required · Fully local · 🇱🇸 Built in Lesotho
           </p>
         </div>
       </section>

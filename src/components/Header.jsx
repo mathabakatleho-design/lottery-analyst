@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { APP_VERSION, APP_NAME } from "../version";
+import { APP_VERSION, APP_NAME, APP_EDITION } from "../version";
 
 // ─── Styles injected once — drives responsive visibility ──────
 // Avoids window.innerWidth by using real CSS media queries.
@@ -131,8 +131,8 @@ export default function Header({ page, navigate, isDark, setIsDark }) {
               <div style={{ fontSize: 16, fontWeight: 800, color: text, letterSpacing: "-0.02em", lineHeight: 1.1 }}>
                 Bokamoso <span style={{ color: accent }}>LottoVision</span>
               </div>
-              <div style={{ fontSize: 10, color: textMuted, letterSpacing: "0.06em", textTransform: "uppercase", marginTop: 1 }}>
-                v{APP_VERSION}
+              <div style={{ fontSize: 10, color: textMuted, letterSpacing: "0.04em", textTransform: "uppercase", marginTop: 1 }}>
+                v{APP_VERSION} · {APP_EDITION}
               </div>
             </div>
           </button>
