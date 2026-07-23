@@ -363,10 +363,14 @@ export default function LotteryDashboard({ isDark = true, navigate, lotteryId: e
   const [csvError,setCsvError]     = useState("");
 
   // Suggestions
-  const [strategy,setStrategy]     = useState("most-frequent");
+  const [strategy,setStrategy]     = useState("hot-pick");
   const [suggestions,setSugg]      = useState([]);
   const [shuffleSeed,setShuffle]   = useState(0);
   const [clipCopied,setClipCopied] = useState(false);
+  // Favourites — persisted per lottery
+  const [favourites,setFavourites] = useLocalStorage(`blv-favs-\${activeLotteryId}`,[]);
+  const [showFavInput,setShowFavInput] = useState(false);
+  const [favName,setFavName]       = useState("");
 
   // Inspector
   const [selNum,setSelNum]         = useState(null);
@@ -578,20 +582,87 @@ export default function LotteryDashboard({ isDark = true, navigate, lotteryId: e
     setPickedNums([]);setSugg([]);clearSel();
   };
 
+  // Seeded LCG for "Lucky Feel" random picks
+  const lcg=(s)=>{let x=(s>>>0)||1;return()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};};
+
   const generateSugg=(seed=shuffleSeed)=>{
     let res=[];
-    if(strategy==="most-frequent") res=freqSorted.slice(0,format.pick).map(x=>x.number);
-    else if(strategy==="least-frequent") res=[...freqSorted].reverse().slice(0,format.pick).map(x=>x.number);
-    else if(strategy==="score-based") res=scoresSorted.slice(0,format.pick).map(x=>x.n);
-    else {
-      const pool=new Set([...hotNumbers.slice(0,Math.ceil(format.pick/2)).map(x=>x.number),...coldNumbers.slice(0,Math.floor(format.pick/2)).map(x=>x.number)]);
+    const pick=format.pick, max=format.max;
+
+    if(strategy==="hot-pick"){
+      // All hot numbers first, pad with high-frequency
+      const hot=hotNumbers.map(x=>x.number);
+      const pad=freqSorted.filter(x=>!hot.includes(x.number)).map(x=>x.number);
+      res=[...hot,...pad].slice(0,pick);
+
+    } else if(strategy==="cold-pick"){
+      // Truly cold (absent recently) first, then least-frequent
+      const cold=coldNumbers.map(x=>x.number);
+      const pad=[...freqSorted].reverse().filter(x=>!cold.includes(x.number)).map(x=>x.number);
+      res=[...cold,...pad].slice(0,pick);
+
+    } else if(strategy==="balanced"){
+      // Hot + cold blend with score fill
+      const pool=new Set([
+        ...hotNumbers.slice(0,Math.ceil(pick/2)).map(x=>x.number),
+        ...coldNumbers.slice(0,Math.floor(pick/2)).map(x=>x.number),
+      ]);
       const rem=freqSorted.filter(x=>!pool.has(x.number));
       const off=seed%Math.max(1,rem.length);
-      [...rem.slice(off),...rem.slice(0,off)].forEach(x=>{if(pool.size<format.pick)pool.add(x.number);});
+      [...rem.slice(off),...rem.slice(0,off)].forEach(x=>{if(pool.size<pick)pool.add(x.number);});
       res=[...pool];
+
+    } else if(strategy==="lucky-feel"){
+      // Seeded random with mild frequency weighting
+      const rng=lcg(seed===0?Date.now():seed*0x9e3779b9);
+      const pool=new Set();
+      const weighted=freqSorted.flatMap(x=>Array(Math.max(1,Math.ceil((x.count||1)/2))).fill(x.number));
+      let attempts=0;
+      while(pool.size<pick&&attempts<500){
+        pool.add(weighted[Math.floor(rng()*weighted.length)]);
+        attempts++;
+      }
+      // top-up if weighted pool exhausted
+      while(pool.size<pick){
+        const n=Math.floor(rng()*max)+1;
+        pool.add(n);
+      }
+      res=[...pool];
+
+    } else if(strategy==="system-wheel"){
+      // Take top (pick+2) by score, then wheel-select pick via round-robin offset
+      const base=scoresSorted.slice(0,pick+2).map(x=>x.n);
+      const off=seed%Math.max(1,base.length);
+      const rotated=[...base.slice(off),...base.slice(0,off)];
+      res=rotated.slice(0,pick);
+
+    } else if(strategy==="favourite"){
+      // Use the most recently saved favourite set, or fall back to score-based
+      if(favourites.length>0){
+        const last=favourites[favourites.length-1];
+        res=last.numbers.slice(0,pick);
+      } else {
+        res=scoresSorted.slice(0,pick).map(x=>x.n);
+      }
     }
+
+    // Legacy strategies kept for saved-prediction compatibility
+    else if(strategy==="most-frequent")  res=freqSorted.slice(0,pick).map(x=>x.number);
+    else if(strategy==="least-frequent") res=[...freqSorted].reverse().slice(0,pick).map(x=>x.number);
+    else if(strategy==="score-based")    res=scoresSorted.slice(0,pick).map(x=>x.n);
+
     setSugg(res.sort((a,b)=>a-b));
   };
+
+  // Save current suggestion as a named favourite
+  const saveFavourite=()=>{
+    if(!suggestions.length) return;
+    const name=favName.trim()||`Pick ${favourites.length+1}`;
+    setFavourites(prev=>[...prev,{id:Date.now(),name,numbers:suggestions,strategy,savedAt:new Date().toISOString()}]);
+    setFavName(""); setShowFavInput(false);
+  };
+  const deleteFavourite=(id)=>setFavourites(prev=>prev.filter(f=>f.id!==id));
+  const loadFavourite=(fav)=>{setSugg(fav.numbers);setStrategy("favourite");};
 
   const reroll=()=>{const s=shuffleSeed+1;setShuffle(s);generateSugg(s);};
 
@@ -864,44 +935,166 @@ export default function LotteryDashboard({ isDark = true, navigate, lotteryId: e
           )}
         </SectionCard>
 
-        {/* Suggestions */}
+        {/* ── Number Suggestions ── */}
         <SectionCard title="Number Suggestions" t={t}>
-          <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
-            {[["most-frequent","Most Frequent","Top historically drawn"],["least-frequent","Least Frequent","Numbers due for a return"],["balanced","Balanced Mix","Hot + cold blend"],["score-based","Score-Based","Top probability scores"]].map(([id,lbl,desc])=>(
-              <button key={id} onClick={()=>{setStrategy(id);setSugg([]);setShuffle(0);}} style={stratSt(id)}>
-                <div style={{fontWeight:600,fontSize:13,marginBottom:2}}>{lbl}</div>
-                <div style={{fontSize:11,color:strategy===id?`${t.accent}99`:t.textMuted}}>{desc}</div>
+
+          {/* Pick tab row */}
+          {(()=>{
+            const PICK_TABS=[
+              ["hot-pick",     "🔥 Hot Pick",      "#ef4444", "Numbers hot in recent draws"],
+              ["cold-pick",    "❄️ Cold Pick",     "#60a5fa", "Numbers absent recently"],
+              ["balanced",     "⚖️ Balanced",      "#4ade80", "Hot + cold blend"],
+              ["lucky-feel",   "🍀 Lucky Feel",    "#c084fc", "Seeded random with frequency weight"],
+              ["system-wheel", "🎡 System Wheel",  "#e8b84b", "Top-scored rotation wheel"],
+              ["favourite",    "⭐ Favourite",     "#fb923c", "Load from your saved favourites"],
+            ];
+            return (
+              <div style={{display:"flex",gap:0,overflowX:"auto",scrollbarWidth:"none",borderBottom:`1px solid ${t.cardBorder}`,marginBottom:14}}>
+                {PICK_TABS.map(([id,lbl,color,desc])=>{
+                  const active=strategy===id;
+                  return (
+                    <button key={id}
+                      onClick={()=>{setStrategy(id);setSugg([]);setShuffle(0);}}
+                      title={desc}
+                      style={{
+                        display:"flex",flexDirection:"column",alignItems:"center",gap:3,
+                        padding:"10px 14px",border:"none",cursor:"pointer",
+                        background:active?`${color}18`:"transparent",
+                        borderBottom:`2px solid ${active?color:"transparent"}`,
+                        color:active?color:t.textMuted,
+                        fontWeight:active?700:400,fontSize:13,whiteSpace:"nowrap",
+                        transition:"all 0.12s",minWidth:0,flexShrink:0,
+                      }}>
+                      <span style={{fontSize:14}}>{lbl.split(" ")[0]}</span>
+                      <span style={{fontSize:11}}>{lbl.split(" ").slice(1).join(" ")}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
+
+          {/* Strategy description */}
+          {(()=>{
+            const DESCS={
+              "hot-pick":     ["🔥","Hot Pick","#ef4444",`Selects the ${format.pick} numbers with the most appearances in recent draws. Best when a cluster of numbers is clearly dominating the window.`],
+              "cold-pick":    ["❄️","Cold Pick","#60a5fa",`Selects numbers absent from recent draws, sorted by longest current gap. A contrarian approach — statistically neutral but popular with players.`],
+              "balanced":     ["⚖️","Balanced","#4ade80",`Combines hot and cold numbers for a natural spread. Top half from the hot list, bottom half from cold, with score-based fill-in. Re-roll to rotate the fill-in choices.`],
+              "lucky-feel":   ["🍀","Lucky Feel","#c084fc",`Seeded random pick weighted by historical frequency. Each Re-roll produces a new deterministic set. A fun, chance-driven option grounded in the data.`],
+              "system-wheel": ["🎡","System Wheel","#e8b84b",`Takes the top ${format.pick+2} numbers by composite probability score and rotates through them. Re-roll shifts the rotation offset for a systematic sweep.`],
+              "favourite":    ["⭐","Favourite","#fb923c",`Loads your most recently saved favourite set. Save any suggestion as a favourite using the ⭐ button below, then return to it here anytime.`],
+            };
+            const [icon,name,color,text]=DESCS[strategy]??["🎯",strategy,t.accent,""];
+            return (
+              <div style={{display:"flex",gap:10,alignItems:"flex-start",padding:"10px 13px",borderRadius:9,background:`${color}0e`,border:`1px solid ${color}28`,marginBottom:14}}>
+                <span style={{fontSize:20,flexShrink:0}}>{icon}</span>
+                <div>
+                  <div style={{fontSize:13,fontWeight:700,color,marginBottom:3}}>{name}</div>
+                  <div style={{fontSize:12,color:t.textMuted,lineHeight:1.6}}>{text}</div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Favourite selector — shown when Favourite tab active */}
+          {strategy==="favourite"&&(
+            <div style={{marginBottom:14}}>
+              {favourites.length===0?(
+                <div style={{fontSize:13,color:t.textMuted,padding:"10px 0"}}>
+                  No favourites saved yet. Generate a pick below and click <strong style={{color:t.accent}}>⭐ Save as Favourite</strong>.
+                </div>
+              ):(
+                <div style={{display:"flex",flexDirection:"column",gap:6,maxHeight:180,overflowY:"auto"}}>
+                  {[...favourites].reverse().map(fav=>(
+                    <div key={fav.id} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 10px",borderRadius:8,background:t.card,border:`1px solid ${t.cardBorder}`}}>
+                      <span style={{fontSize:12,color:t.accent,fontWeight:700,minWidth:90,flexShrink:0}}>{fav.name}</span>
+                      <div style={{display:"flex",gap:3,flex:1,flexWrap:"wrap"}}>
+                        {fav.numbers.map(n=>(
+                          <div key={n} style={{width:22,height:22,borderRadius:"50%",background:"#e8b84b",color:"#0f1226",display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:800,fontFamily:"monospace"}}>{n}</div>
+                        ))}
+                      </div>
+                      <button onClick={()=>loadFavourite(fav)} style={{...btnG,fontSize:11,padding:"4px 10px",whiteSpace:"nowrap"}}>Load</button>
+                      <button onClick={()=>deleteFavourite(fav.id)} style={{background:"none",border:"none",color:t.textMuted,cursor:"pointer",fontSize:16,padding:"0 3px",opacity:0.5}}
+                        onMouseEnter={e=>{e.currentTarget.style.opacity="1";e.currentTarget.style.color="#f87171";}}
+                        onMouseLeave={e=>{e.currentTarget.style.opacity="0.5";e.currentTarget.style.color=t.textMuted;}}>×</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Action buttons */}
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginBottom:14}}>
+            <button onClick={()=>generateSugg()} style={{...btnG,whiteSpace:"nowrap"}}>
+              Generate Pick
+            </button>
+            {["balanced","lucky-feel","system-wheel"].includes(strategy)&&suggestions.length>0&&(
+              <button onClick={reroll} style={btnGh} title="Generate a different variation">🔄 Re-roll</button>
+            )}
+            {suggestions.length>0&&(
+              <button onClick={copyToClipboard} style={{...btnGh,color:clipCopied?"#4ade80":t.textDim}}>
+                {clipCopied?"✓ Copied":"Copy"}
               </button>
-            ))}
+            )}
+            {suggestions.length>0&&(
+              <button onClick={savePrediction} style={{...btnGh,fontSize:12}} title="Save to My Predictions">
+                💾 Save Prediction
+              </button>
+            )}
+            {suggestions.length>0&&(
+              showFavInput?(
+                <div style={{display:"flex",gap:6,flex:1,minWidth:200}}>
+                  <input value={favName} onChange={e=>setFavName(e.target.value)}
+                    onKeyDown={e=>e.key==="Enter"&&saveFavourite()}
+                    placeholder="Name this favourite…" autoFocus
+                    style={{flex:1,padding:"6px 11px",borderRadius:7,border:`1px solid ${t.inputBorder??t.accentBorder}`,background:t.inputBg??t.accentBg,color:t.text,fontSize:12,outline:"none"}}/>
+                  <button onClick={saveFavourite} style={{...btnG,fontSize:12,padding:"6px 12px"}}>Save</button>
+                  <button onClick={()=>{setShowFavInput(false);setFavName("");}} style={{...btnGh,fontSize:12,padding:"6px 10px"}}>✕</button>
+                </div>
+              ):(
+                <button onClick={()=>setShowFavInput(true)} style={{...btnGh,color:"#fb923c",borderColor:"rgba(251,146,60,0.4)",fontSize:12}} title="Save as favourite">
+                  ⭐ Save as Favourite
+                </button>
+              )
+            )}
+            {subsetMode&&<span style={{fontSize:12,color:t.accent,fontStyle:"italic",marginLeft:"auto"}}>Subset: {analysisDraws.length} draws</span>}
           </div>
-          <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginBottom:12}}>
-            <button onClick={()=>generateSugg()} style={{...btnG,whiteSpace:"nowrap"}}>Generate</button>
-            {(strategy==="balanced"||strategy==="score-based")&&suggestions.length>0&&<button onClick={reroll} style={btnGh} title="Try a different mix">Re-roll</button>}
-            {suggestions.length>0&&<button onClick={copyToClipboard} style={{...btnGh,color:clipCopied?"#4ade80":t.textDim}}>{clipCopied?"Copied!":"Copy"}</button>}
-            {suggestions.length>0&&<button onClick={savePrediction} style={{...btnG,fontSize:12,padding:"7px 13px"}} title="Save this prediction to My Predictions">💾 Save Prediction</button>}
-            {subsetMode&&<span style={{fontSize:12,color:t.accent,fontStyle:"italic"}}>Based on {analysisDraws.length} selected draws</span>}
-          </div>
+
+          {/* Ball display */}
           {suggestions.length>0
             ?<>
-              <div style={{display:"flex",gap:12,justifyContent:"center",flexWrap:"wrap",padding:"16px 0"}}>
+              <div style={{display:"flex",gap:12,justifyContent:"center",flexWrap:"wrap",padding:"18px 0 14px"}}>
                 {suggestions.map(n=>{
                   const isHot=hotNumbers.some(h=>h.number===n);
                   const isCold=coldNumbers.some(c=>c.number===n);
+                  const score=probScores[n]?.total??0;
                   const [tag,tc]=isHot?["Hot","#ef4444"]:isCold?["Cold","#60a5fa"]:["Neutral",t.textMuted];
                   return (
-                    <div key={n} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:5}}>
-                      <Ball n={n} size={52} t={t} onClick={()=>toggleNum(n)} highlight={selNum===n}/>
+                    <div key={n} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:4}}>
+                      <Ball n={n} size={54} t={t} onClick={()=>toggleNum(n)} highlight={selNum===n}/>
                       <span style={{fontSize:10,color:t.textMuted}}>{frequency[n]}×</span>
                       <span style={{fontSize:10,color:tc,fontWeight:600}}>{tag}</span>
+                      <span style={{fontSize:9,color:t.textMuted}}>score {score}</span>
                     </div>
                   );
                 })}
               </div>
               <div style={{padding:"10px 13px",borderRadius:8,background:isDark?"rgba(255,255,255,0.03)":"rgba(0,0,0,0.04)",border:`1px solid ${t.cardBorder}`}}>
-                <span style={{fontSize:12,color:t.textMuted,lineHeight:1.6}}><strong style={{color:t.textDim}}>Disclaimer: </strong>Statistical observations only. Lottery draws are independent random events — past results have no influence over future draws. Play responsibly.</span>
+                <span style={{fontSize:12,color:t.textMuted,lineHeight:1.6}}>
+                  <strong style={{color:t.textDim}}>Disclaimer: </strong>
+                  Statistical observations only. Lottery draws are independent random events — past results have no influence over future draws. Play responsibly.
+                </span>
               </div>
             </>
-            :<p style={{margin:0,fontSize:13,color:t.textMuted}}>Select a strategy and click Generate.</p>
+            :(
+              <div style={{textAlign:"center",padding:"24px 0",color:t.textMuted,fontSize:13}}>
+                <div style={{fontSize:32,marginBottom:10}}>
+                  {strategy==="hot-pick"?"🔥":strategy==="cold-pick"?"❄️":strategy==="balanced"?"⚖️":strategy==="lucky-feel"?"🍀":strategy==="system-wheel"?"🎡":"⭐"}
+                </div>
+                Click <strong style={{color:t.accent}}>Generate Pick</strong> to get your {strategy.replace("-"," ")} numbers.
+              </div>
+            )
           }
         </SectionCard>
 
