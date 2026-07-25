@@ -20,14 +20,19 @@ function Logo({ size = 30 }) {
 const YEAR = new Date().getFullYear();
 
 const NAV_COLS = [
-  ["landing", "Home"], ["dashboard", "Dashboard"],
-  ["about", "About"], ["disclaimer", "Disclaimer"],
+  ["landing",     "Home"],
+  ["dashboard",   "Dashboard"],
+  ["predictions", "Predictions"],
+  ["football",    "⚽ Football"],
+  ["about",       "About"],
+  ["disclaimer",  "Disclaimer"],
 ];
 
 const TOOL_LINKS = [
   "Frequency Analysis", "Hot & Cold Numbers", "Pair Heatmap",
-  "Gap Analysis", "Score Engine", "AI Insights",
+  "Gap Analysis", "Score Engine", "Intelligence Report",
   "Wheel Generator", "Historical Matcher",
+  "Football H2H", "Match Intelligence", "Form Analysis",
 ];
 
 export default function Footer({ navigate, isDark }) {

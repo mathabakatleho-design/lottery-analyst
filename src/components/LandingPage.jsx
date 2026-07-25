@@ -21,6 +21,7 @@ const FEATURES = [
   { icon: "🎡", title: "Wheel Generator",           color: "#1d7fc4", desc: "Generate full wheels, key-number wheels, or abbreviated pair-covering wheels from any custom pool of numbers." },
   { icon: "📈", title: "Gap & Trend Analysis",      color: "#0891b2", desc: "Track how many draws have passed since each number last appeared, and visualise the top 5 numbers' frequency over time." },
   { icon: "🔍", title: "Historical Matcher",        color: "#e63946", desc: "Enter any set of numbers and instantly see which historical draws they would have partially matched, ranked by match count." },
+  { icon: "⚽", title: "Football Intelligence",       color: "#4ade80", desc: "Head-to-head records, form analysis, and match probability reports for 120+ teams across 15 competitions including the PSL, Premier League, Bundesliga, Serie A, Ligue 1, and more." },
 ];
 
 const STEPS = [
@@ -101,7 +102,7 @@ export default function LandingPage({ navigate }) {
 
           <p style={{ fontSize: "clamp(16px, 2.5vw, 20px)", color: textDim, lineHeight: 1.7, maxWidth: 560, margin: "0 auto 36px" }}>
             Bokamoso LottoVision brings professional intelligence analysis to your lottery draws.
-            Uncover patterns across <strong style={{ color: text }}>14 analytical tools</strong> — powered by a fully local Intelligence Engine. No internet required.
+            Uncover patterns across <strong style={{ color: text }}>15 analytical tools</strong> — powered by a fully local Intelligence Engine. No internet required.
           </p>
 
           {/* CTAs */}

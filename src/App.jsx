@@ -8,6 +8,7 @@ import AboutPage            from "./components/AboutPage";
 import DisclaimerPage       from "./components/DisclaimerPage";
 import PredictionManager    from "./components/PredictionManager";
 import LotteryDashboard     from "./lottery-analyst";
+import FootballAnalysis     from "./components/FootballAnalysis";
 
 export default function App() {
   const [page,    setPage]    = useState("landing");
@@ -23,7 +24,7 @@ export default function App() {
   };
 
   // Pages that do NOT show the Footer (full-screen tools)
-  const noFooter = ["dashboard", "predictions"];
+  const noFooter = ["dashboard", "predictions", "football"];
 
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
@@ -58,6 +59,7 @@ export default function App() {
           />
         )}
 
+        {page === "football"    && <FootballAnalysis isDark={isDark} />}
         {page === "about"       && <AboutPage      isDark={isDark} />}
         {page === "disclaimer"  && <DisclaimerPage isDark={isDark} />}
       </main>

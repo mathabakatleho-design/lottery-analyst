@@ -10,10 +10,30 @@ import { APP_VERSION, APP_EDITION, APP_HUB, APP_ORIGIN, APP_BUILD_YEAR } from ".
 
 const VERSION_HISTORY = [
   {
+    version: "1.3.0",
+    label:   "Football Edition",
+    date:    APP_BUILD_YEAR,
+    status:  "current",
+    changes: [
+      "Football Analysis page — 15 competitions, 120+ teams",
+      "All major European leagues: PL, La Liga, Bundesliga, Serie A, Ligue 1",
+      "Eredivisie, Primeira Liga, Scottish Premiership, Belgian Pro League, Süper Lig",
+      "UEFA Champions League and Europa League support",
+      "Head-to-head record analysis with seeded match history",
+      "Recent form analysis (last 10 matches per team)",
+      "Match Intelligence Report: H2H, form, goals, markets, strategy",
+      "Match outcome probabilities (Home Win / Draw / Away Win)",
+      "Key market estimates: BTTS, Over/Under 2.5, clean sheets",
+      "Team search and region filter in the football selector",
+      "40+ pre-seeded famous rivalries (El Clásico, Der Klassiker, Old Firm…)",
+      "Bumped to v1.3.0",
+    ],
+  },
+  {
     version: "1.2.0",
     label:   "Intelligence Edition",
     date:    APP_BUILD_YEAR,
-    status:  "current",
+    status:  "previous",
     changes: [
       "Fully local Intelligence Engine — no Claude or internet required",
       "New Intelligence Report with 8 analytical dimensions",
@@ -102,6 +122,8 @@ const TOOLS = [
   ["Subset Analysis",       "Isolate specific draws for targeted comparison."],
   ["Saved Predictions",     "Tag, note, and track your generated picks over time."],
   ["Performance Tracker",   "Compare saved predictions against actual draw results."],
+  ["⚽ Football H2H",        "Head-to-head records across 15 competitions and 120+ teams."],
+  ["Match Intelligence",     "Outcome probabilities, form analysis, BTTS, over/under markets."],
 ];
 
 export default function AboutPage({ isDark }) {

@@ -44,6 +44,7 @@ const NAV_LINKS = [
   { id: "landing",     label: "Home"        },
   { id: "dashboard",   label: "Dashboard"   },
   { id: "predictions", label: "Predictions" },
+  { id: "football",    label: "⚽ Football"  },
   { id: "about",       label: "About"       },
   { id: "disclaimer",  label: "Disclaimer"  },
 ];

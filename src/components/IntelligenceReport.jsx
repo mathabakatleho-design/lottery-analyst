@@ -38,8 +38,8 @@ function ConfidenceBadge({ confidence, t }) {
       border: `1px solid ${confidence.color}44`,
       borderRadius: 10, padding: "10px 16px",
     }}>
-     <div style={{ position: "relative", width: 44, height: 44, flexShrink: 0 }}>
-  <svg viewBox="0 0 44 44" width="44" height="44">
+      <div style={{ position: "relative", width: 44, height: 44, flexShrink: 0 }}>
+        <svg viewBox="0 0 44 44" width="44" height="44">
           <circle cx="22" cy="22" r="18" fill="none" stroke={t.border} strokeWidth="4"/>
           <circle cx="22" cy="22" r="18" fill="none"
             stroke={confidence.color} strokeWidth="4"
